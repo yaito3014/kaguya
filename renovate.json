@@ -35,6 +35,13 @@
       "matchUpdateTypes": ["patch", "minor", "major"],
       "automerge": false,
       "commitMessageSuffix": "[manual-deploy]"
+    },
+    {
+      "description": "lore-web (kaguya): releases change sign-in and the GUI, which the nightly /healthz probe does not cover; deploy each by hand and try it",
+      "matchPackageNames": ["ghcr.io/yaito3014/lore-web"],
+      "matchUpdateTypes": ["patch", "minor", "major"],
+      "automerge": false,
+      "commitMessageSuffix": "[manual-deploy]"
     }
   ],
   "customManagers": [
