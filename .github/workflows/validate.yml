@@ -16,3 +16,17 @@ jobs:
         run: cp .env.example .env && docker compose config --quiet
       - name: Shell scripts parse
         run: for f in setup.sh ops/*.sh; do sh -n "$f"; done
+
+  # Builds in the Dockerfile's builder stage, so the toolchain and system
+  # packages are the ones the release image is built with.
+  rust:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        component: [auth, web]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build --target builder -t builder ${{ matrix.component }}
+      - name: Test
+        run: docker run --rm builder cargo test --release --locked
