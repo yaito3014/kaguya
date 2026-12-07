@@ -40,8 +40,9 @@ enabled = true
 # it: the client calls exchange_user_token_for_multiresource_token here to turn
 # its OIDC identity into the repository-scoped token loreserver accepts, and the
 # server builds an AuthClientAuthorizer that calls create_resource /
-# check_user_permission here (all-allow). Authentication is enforced by
-# [server.auth] above; scope now rides in the exchanged token's `resources`.
+# check_user_permission here. Authentication is enforced by [server.auth]
+# above. An exchanged token carries its scope in `resources`; an identity token
+# carries none, so loreserver asks check_user_permission instead.
 auth_url = "https://{{LORE_AUTH_HOST}}"
 repository_url = "lore://{{LORE_HOST}}:41337"
 storage_url = "lore://{{LORE_HOST}}:41337"
