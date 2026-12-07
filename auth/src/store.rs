@@ -66,10 +66,19 @@ impl Role {
 
     /// The permission strings to place in the minted token's `resources` claim.
     /// loreserver checks `owner`/`admin`/`obliterate`/`migrate` for privileged
-    /// operations; `read`/`write` are informational (the data path ignores them).
+    /// operations, `write` for pushing and changing a repository, and
+    /// `push-protected` for pushing to a protected branch.
     pub fn permissions(self) -> Vec<String> {
         let p: &[&str] = match self {
-            Role::Owner => &["owner", "admin", "obliterate", "migrate", "read", "write"],
+            Role::Owner => &[
+                "owner",
+                "admin",
+                "obliterate",
+                "migrate",
+                "push-protected",
+                "read",
+                "write",
+            ],
             Role::Member => &["read", "write"],
         };
         p.iter().map(|s| s.to_string()).collect()
@@ -301,8 +310,13 @@ mod tests {
     #[test]
     fn owner_permissions_carry_privileged_actions() {
         let owner = Role::Owner.permissions();
-        for action in ["owner", "admin", "obliterate", "migrate"] {
+        for action in ["owner", "admin", "obliterate", "migrate", "push-protected"] {
             assert!(owner.contains(&action.to_string()), "owner needs {action}");
         }
+    }
+
+    #[test]
+    fn member_cannot_push_to_protected_branches() {
+        assert!(!Role::Member.permissions().contains(&"push-protected".to_string()));
     }
 }
