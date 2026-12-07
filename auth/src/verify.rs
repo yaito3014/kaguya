@@ -263,6 +263,7 @@ mod tests {
     use rsa::pkcs1::EncodeRsaPublicKey;
     use rsa::pkcs8::EncodePrivateKey;
     use rsa::pkcs8::LineEnding;
+    use rsa::rand_core::OsRng;
     use rsa::traits::PublicKeyParts;
     use rsa::RsaPrivateKey;
     use rsa::RsaPublicKey;
@@ -282,8 +283,7 @@ mod tests {
     }
 
     fn fake_idp() -> FakeIdp {
-        let mut rng = rand::thread_rng();
-        let private = RsaPrivateKey::new(&mut rng, 2048).unwrap();
+        let private = RsaPrivateKey::new(&mut OsRng, 2048).unwrap();
         let public = RsaPublicKey::from(&private);
         let pem = private.to_pkcs8_pem(LineEnding::LF).unwrap().to_string();
         // Round-trip through PKCS#1 to confirm we could, but the JWKS is built
