@@ -23,6 +23,7 @@ use jsonwebtoken::Header;
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::pkcs8::EncodePrivateKey;
 use rsa::pkcs8::LineEnding;
+use rsa::rand_core::OsRng;
 use rsa::traits::PublicKeyParts;
 use rsa::RsaPrivateKey;
 use rsa::RsaPublicKey;
@@ -79,8 +80,7 @@ impl Signer {
         let pem = if key_path.exists() {
             std::fs::read_to_string(&key_path)?
         } else {
-            let mut rng = rand::thread_rng();
-            let private = RsaPrivateKey::new(&mut rng, RSA_BITS)?;
+            let private = RsaPrivateKey::new(&mut OsRng, RSA_BITS)?;
             let pem = private.to_pkcs8_pem(LineEnding::LF)?.to_string();
             std::fs::write(&key_path, pem.as_bytes())?;
             pem
