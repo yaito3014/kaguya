@@ -36,6 +36,10 @@ type BoxError = Box<dyn Error + Send + Sync>;
 
 const KEY_FILE: &str = "signing_key.pem";
 const RSA_BITS: usize = 2048;
+/// `env` claim of minted tokens: the environment loreserver runs as (its
+/// `local.toml`, also Lore's default). loreserver v0.9.0 requires the claim but
+/// does not otherwise read it.
+const LORE_ENV: &str = "local";
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub struct ResourceGrant {
@@ -44,8 +48,9 @@ pub struct ResourceGrant {
 }
 
 /// Claims of a minted Lore token. Mirrors the subset of Lore's
-/// `AuthorizationToken` that its verification reads (the registered claims plus
-/// the `resources` grant list), and carries the display claims the lore CLI
+/// `AuthorizationToken` that its verification reads (the registered claims, the
+/// `env` and `idp` claims loreserver v0.9.0 requires, and the `resources` grant
+/// list), and carries the display claims the lore CLI
 /// requires when it decodes the exchanged token: `name`, `preferred_username`
 /// and `is_service_account` (the deployed CLI treats `name` as mandatory, so we
 /// always emit it — carried over from the verified OIDC identity).
@@ -56,6 +61,8 @@ pub struct MintedClaims {
     pub aud: Vec<String>,
     pub iat: u64,
     pub exp: u64,
+    pub env: String,
+    pub idp: String,
     pub name: String,
     pub preferred_username: String,
     pub is_service_account: bool,
@@ -122,6 +129,7 @@ impl Signer {
         &self,
         issuer: &str,
         audience: &str,
+        idp: &str,
         subject: &str,
         name: &str,
         preferred_username: &str,
@@ -134,6 +142,8 @@ impl Signer {
             aud: vec![audience.to_string()],
             iat: now_secs(),
             exp,
+            env: LORE_ENV.to_string(),
+            idp: idp.to_string(),
             name: name.to_string(),
             preferred_username: preferred_username.to_string(),
             is_service_account: false,
@@ -180,6 +190,7 @@ mod tests {
 
     const ISS: &str = "https://auth.lore.example.com";
     const AUD: &str = "lore.example.com";
+    const IDP: &str = "https://id.example.com/application/o/lore/";
 
     fn signer() -> Signer {
         let dir = std::env::temp_dir().join(format!("kaguya-keys-{}", std::process::id()));
@@ -218,7 +229,7 @@ mod tests {
         let exp = now_secs() + 3600;
 
         let token = signer
-            .mint(ISS, AUD, "user-1", "User One", "user1", exp, grants(&["urc-abc", "urc-def"]))
+            .mint(ISS, AUD, IDP, "user-1", "User One", "user1", exp, grants(&["urc-abc", "urc-def"]))
             .unwrap();
         let data = decode::<MintedClaims>(&token, &decoding_key(&signer), &validation())
             .expect("minted token must verify against its own JWK");
@@ -244,6 +255,34 @@ mod tests {
             .all(|r| r.permission == vec!["read", "write"]));
     }
 
+    // The claims loreserver v0.9.0 requires in every token (`AuthorizationToken`
+    // in lore-server/src/auth/jwt.rs); it refuses a token missing any of them.
+    #[derive(Deserialize)]
+    #[allow(dead_code)]
+    struct LoreRequiredClaims {
+        sub: String,
+        iss: String,
+        iat: u64,
+        aud: Vec<String>,
+        env: String,
+        name: String,
+        preferred_username: String,
+        idp: String,
+    }
+
+    #[test]
+    fn minted_token_has_the_claims_loreserver_requires() {
+        let signer = signer();
+        let token = signer
+            .mint(ISS, AUD, IDP, "user-1", "User One", "user1", now_secs() + 3600, vec![])
+            .unwrap();
+        let claims = decode::<LoreRequiredClaims>(&token, &decoding_key(&signer), &validation())
+            .expect("loreserver must be able to decode a minted token")
+            .claims;
+        assert_eq!(claims.env, "local");
+        assert_eq!(claims.idp, IDP);
+    }
+
     // Mirror of loreserver's `verify_authorization`: the resource the client will
     // dial (`urc-{repository}`) must be present in the token's `resources`.
     #[test]
@@ -251,7 +290,7 @@ mod tests {
         let signer = signer();
         let repo = "urc-0194b726b34e72b0b45550b88a967076";
         let token = signer
-            .mint(ISS, AUD, "u", "U", "u", now_secs() + 60, grants(&[repo]))
+            .mint(ISS, AUD, IDP, "u", "U", "u", now_secs() + 60, grants(&[repo]))
             .unwrap();
         let data = decode::<MintedClaims>(&token, &decoding_key(&signer), &validation()).unwrap();
         assert!(data.claims.resources.iter().any(|r| r.resource_id == repo));
@@ -261,7 +300,7 @@ mod tests {
     fn wrong_audience_is_rejected() {
         let signer = signer();
         let token = signer
-            .mint(ISS, "someone-else", "u", "U", "u", now_secs() + 60, grants(&["urc-x"]))
+            .mint(ISS, "someone-else", IDP, "u", "U", "u", now_secs() + 60, grants(&["urc-x"]))
             .unwrap();
         decode::<MintedClaims>(&token, &decoding_key(&signer), &validation())
             .expect_err("a token minted for another audience must not verify");
@@ -271,7 +310,7 @@ mod tests {
     fn expired_token_is_rejected() {
         let signer = signer();
         let token = signer
-            .mint(ISS, AUD, "u", "U", "u", now_secs() - 3600, grants(&["urc-x"]))
+            .mint(ISS, AUD, IDP, "u", "U", "u", now_secs() - 3600, grants(&["urc-x"]))
             .unwrap();
         decode::<MintedClaims>(&token, &decoding_key(&signer), &validation())
             .expect_err("an expired token must not verify");

@@ -126,6 +126,8 @@ struct Auth {
     auth_issuer: String,
     /// `aud` stamped on minted tokens; must be in loreserver's `jwt_audience`.
     audience: String,
+    /// `idp` stamped on minted tokens: the OIDC issuer the identity came from.
+    idp: String,
 }
 
 /// Display fields for a minted token, carried from the verified identity. The
@@ -276,6 +278,7 @@ impl UrcAuthApi for Auth {
                     .mint(
                         &self.auth_issuer,
                         &self.audience,
+                        &self.idp,
                         &subject,
                         &name,
                         &preferred_username,
@@ -342,6 +345,7 @@ impl UrcAuthApi for Auth {
             .mint(
                 &self.auth_issuer,
                 &self.audience,
+                &self.idp,
                 &subject,
                 &name,
                 &preferred_username,
@@ -406,6 +410,7 @@ impl UrcAuthApi for Auth {
             .mint(
                 &self.auth_issuer,
                 &self.audience,
+                &self.idp,
                 &claims.sub,
                 &name,
                 &preferred_username,
@@ -553,6 +558,7 @@ async fn main() -> Result<(), BoxError> {
         sessions,
         auth_issuer: auth_issuer.clone(),
         audience: audience.clone(),
+        idp: oidc_issuer.clone(),
     };
 
     let addr = "0.0.0.0:8080".parse()?;
