@@ -263,10 +263,9 @@ mod tests {
     use rsa::pkcs1::EncodeRsaPublicKey;
     use rsa::pkcs8::EncodePrivateKey;
     use rsa::pkcs8::LineEnding;
-    use rsa::rand_core::OsRng;
     use rsa::traits::PublicKeyParts;
-    use rsa::RsaPrivateKey;
-    use rsa::RsaPublicKey;
+    use rsa::PrivateKey;
+    use rsa::PublicKey;
     use serde_json::json;
     use std::time::SystemTime;
     use std::time::UNIX_EPOCH;
@@ -283,15 +282,15 @@ mod tests {
     }
 
     fn fake_idp() -> FakeIdp {
-        let private = RsaPrivateKey::new(&mut OsRng, 2048).unwrap();
-        let public = RsaPublicKey::from(&private);
+        let private = PrivateKey::new(&mut rand::rng(), 2048).unwrap();
+        let public = PublicKey::from(&private);
         let pem = private.to_pkcs8_pem(LineEnding::LF).unwrap().to_string();
         // Round-trip through PKCS#1 to confirm we could, but the JWKS is built
         // from the raw components, matching what a real provider serves.
         let _ = public.to_pkcs1_der().unwrap();
 
-        let n = URL_SAFE_NO_PAD.encode(public.n().to_bytes_be());
-        let e = URL_SAFE_NO_PAD.encode(public.e().to_bytes_be());
+        let n = URL_SAFE_NO_PAD.encode(public.n().to_be_bytes_trimmed_vartime());
+        let e = URL_SAFE_NO_PAD.encode(public.e().to_be_bytes_trimmed_vartime());
         let jwks: JwkSet = serde_json::from_value(json!({
             "keys": [{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": KID, "n": n, "e": e}]
         }))

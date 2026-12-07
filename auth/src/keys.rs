@@ -23,10 +23,9 @@ use jsonwebtoken::Header;
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::pkcs8::EncodePrivateKey;
 use rsa::pkcs8::LineEnding;
-use rsa::rand_core::OsRng;
 use rsa::traits::PublicKeyParts;
-use rsa::RsaPrivateKey;
-use rsa::RsaPublicKey;
+use rsa::PrivateKey;
+use rsa::PublicKey;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value;
@@ -80,7 +79,7 @@ impl Signer {
         let pem = if key_path.exists() {
             std::fs::read_to_string(&key_path)?
         } else {
-            let private = RsaPrivateKey::new(&mut OsRng, RSA_BITS)?;
+            let private = PrivateKey::new(&mut rand::rng(), RSA_BITS)?;
             let pem = private.to_pkcs8_pem(LineEnding::LF)?.to_string();
             std::fs::write(&key_path, pem.as_bytes())?;
             pem
@@ -92,11 +91,11 @@ impl Signer {
     /// Build a signer from a PKCS#8 PEM private key. Pure: derives the kid and
     /// public JWK from the key, no I/O.
     fn from_pkcs8_pem(pem: &str) -> Result<Signer, BoxError> {
-        let private = RsaPrivateKey::from_pkcs8_pem(pem)?;
-        let public = RsaPublicKey::from(&private);
+        let private = PrivateKey::from_pkcs8_pem(pem)?;
+        let public = PublicKey::from(&private);
 
-        let n = URL_SAFE_NO_PAD.encode(public.n().to_bytes_be());
-        let e = URL_SAFE_NO_PAD.encode(public.e().to_bytes_be());
+        let n = URL_SAFE_NO_PAD.encode(public.n().to_be_bytes_trimmed_vartime());
+        let e = URL_SAFE_NO_PAD.encode(public.e().to_be_bytes_trimmed_vartime());
         let kid = thumbprint(&n, &e);
         let own_jwk = build_jwk(&kid, &n, &e);
 
@@ -288,5 +287,17 @@ mod tests {
         let second = Signer::load_or_generate(&dir).unwrap();
         assert_eq!(first.kid, second.kid);
         assert_eq!(first.own_jwk(), second.own_jwk());
+    }
+
+    // RFC 7518 6.3.1: n and e are unsigned big-endian without leading zero
+    // bytes. The kid is a thumbprint of these strings, so encoding them any
+    // other way would also change the kid of the key already in use.
+    #[test]
+    fn published_jwk_components_are_minimal_big_endian() {
+        let jwk = signer().own_jwk().clone();
+        assert_eq!(jwk["e"], "AQAB");
+        let n = URL_SAFE_NO_PAD.decode(jwk["n"].as_str().unwrap()).unwrap();
+        assert_eq!(n.len(), RSA_BITS / 8);
+        assert_ne!(n[0], 0);
     }
 }
