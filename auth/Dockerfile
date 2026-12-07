@@ -1,6 +1,7 @@
 FROM rust:slim@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS builder
-# protobuf-compiler: build.rs codegen. build-essential: C toolchain for ring
-# (jsonwebtoken). pkg-config + libssl-dev: link native-tls (reqwest -> the IdP's JWKS).
+# protobuf-compiler: build.rs codegen. build-essential: C toolchain for
+# aws-lc (reqwest's TLS) and bundled SQLite (rusqlite). pkg-config +
+# libssl-dev: link native-tls (reqwest -> the IdP's JWKS).
 RUN apt-get update && apt-get install -y \
         protobuf-compiler build-essential pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*
