@@ -35,6 +35,10 @@ GHCR; the VPS only pulls.
   `auth/` or `web/`, tagged with the `version` in that crate's `Cargo.toml`.
   An existing tag is never overwritten, so to release: bump `version`, bump the
   matching tag in `docker-compose.yml`, commit both together.
+- **lore-web** (the `web` service) is built and published by its own repository,
+  [yaito3014/lore-web](https://github.com/yaito3014/lore-web), tagged with its
+  `package.json` version; to deploy a release, bump the tag in
+  `docker-compose.yml`. kaguya-web (`web/`) is no longer deployed.
 - **loreserver** builds from upstream `EpicGames/lore` on demand (it needs
   several GB of RAM, which GitHub's runners have). Run the workflow by hand with
   `lore_ref` set to the upstream tag (e.g. `v0.15.0`), then bump the tag in
@@ -47,7 +51,6 @@ read-only (`read:packages`) token.
 To build by hand instead, tag the images with the same `ghcr.io/...` names:
 
     docker build --platform linux/amd64 -t ghcr.io/yaito3014/kaguya-auth:0.2.2 ./auth
-    docker build --platform linux/amd64 -t ghcr.io/yaito3014/kaguya-web:0.1.0 ./web
     # loreserver: from a clone of github.com/EpicGames/lore
     docker build --platform linux/amd64 -f lore-server/Dockerfile \
         -t ghcr.io/yaito3014/loreserver:v0.15.0 .
@@ -109,11 +112,11 @@ with `kaguya-auth grant <your-sub> <urc-id> owner`.
 ## Web frontend
 
 `LORE_WEB_HOST` (e.g. `app.lore.yai.to`) serves a read-only web UI — the `web`
-service, a Rust/axum BFF. Sign in with Authentik, then browse the repositories you
-can access. It stores nothing: it logs you in via the OIDC provider (auth-code +
-PKCE), exchanges that identity through `kaguya-auth` for your Lore token, and reads
-loreserver over gRPC on your behalf, so the same per-user ReBAC applies — you see
-only your repositories.
+service, [lore-web](https://github.com/yaito3014/lore-web), a BFF. Sign in with
+Authentik, then browse the repositories you can access. It stores nothing: it logs
+you in via the OIDC provider (auth-code + PKCE), exchanges that identity through
+`kaguya-auth` for your Lore token, and reads loreserver over gRPC on your behalf, so
+the same per-user ReBAC applies — you see only your repositories.
 
 Setup:
 - In Authentik, the "lore" OIDC provider's client id is shared by the CLI and the
