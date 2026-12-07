@@ -7,8 +7,9 @@
 //     (RebacApi + UrcAuthApi.CheckUserPermission / LookupUserPermissions).
 //
 // Authorization is real (not all-allow): a SQLite-backed store (see `store`)
-// records who owns / may access which repository. `CreateResource` records the
-// creator as owner; the exchange mints a token whose `resources` claim is scoped
+// records who owns / may access which repository. `CreateResource` admits only
+// names under the creator's username (see `namespace`) and records the creator
+// as owner; the exchange mints a token whose `resources` claim is scoped
 // to exactly what the caller is allowed (with per-role permissions), which is
 // what loreserver's storage/revision authorization reads. Grants and groups are
 // managed with the binary's admin subcommands (see `run_admin`).
@@ -24,6 +25,7 @@ use tonic::{transport::Server, Request, Response, Status};
 
 mod jwks;
 mod keys;
+mod namespace;
 mod oidc_device;
 mod sessions;
 mod store;
@@ -80,13 +82,22 @@ impl RebacApi for Rebac {
         &self,
         req: Request<CreateResourceRequest>,
     ) -> Result<Response<CreateResourceResponse>, Status> {
-        let sub = self.identity.subject(&bearer(&req)).await.map_err(|e| {
+        let claims = self.identity.claims(&bearer(&req)).await.map_err(|e| {
             eprintln!("create_resource: rejecting token: {e}");
             Status::unauthenticated("invalid token")
         })?;
         let r = req.into_inner();
+        if let Err(refusal) =
+            namespace::check(&r.resource_name, claims.preferred_username.as_deref())
+        {
+            eprintln!(
+                "create_resource: refusing {:?} for {}: {refusal}",
+                r.resource_name, claims.sub
+            );
+            return Err(refusal.into_status());
+        }
         self.store
-            .record_owner(&sub, &r.resource_id, &r.resource_name)
+            .record_owner(&claims.sub, &r.resource_id, &r.resource_name)
             .map_err(|e| {
                 eprintln!("create_resource: store error: {e}");
                 Status::internal("store error")

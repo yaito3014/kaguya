@@ -50,7 +50,7 @@ read-only (`read:packages`) token.
 
 To build by hand instead, tag the images with the same `ghcr.io/...` names:
 
-    docker build --platform linux/amd64 -t ghcr.io/yaito3014/kaguya-auth:0.2.2 ./auth
+    docker build --platform linux/amd64 -t ghcr.io/yaito3014/kaguya-auth:0.3.0 ./auth
     # loreserver: from a clone of github.com/EpicGames/lore
     docker build --platform linux/amd64 -f lore-server/Dockerfile \
         -t ghcr.io/yaito3014/loreserver:v0.15.0 .
@@ -88,10 +88,14 @@ loreserver rejects the OIDC-signed identity token. Use `lore auth login`.
 ## Authorization (ReBAC)
 
 `kaguya-auth` enforces per-repository access from a SQLite store (in the
-`auth-data` volume). Creating a repository records the creator as its **owner**;
-the exchange then mints a token scoped to exactly the repositories the caller may
-access, which is what loreserver's storage/revision authorization reads. A caller
-with no grant on a repository cannot clone or push it.
+`auth-data` volume). Repositories are created under the creator's username,
+GitHub-style: `lore://<LORE_HOST>:41337/<username>/<name>`, where the username
+is the Authentik one (compared regardless of case); any other name is refused
+as an invalid repository name. Repositories created before this rule keep their
+names. Creating a repository records the creator as its **owner**; the exchange
+then mints a token scoped to exactly the repositories the caller may access,
+which is what loreserver's storage/revision authorization reads. A caller with
+no grant on a repository cannot clone or push it.
 
 Two roles: **owner** (access plus privileged operations — obliterate, admin,
 migrate) and **member** (access: clone and push). Lore's storage authorizes on
