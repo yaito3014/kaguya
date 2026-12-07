@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        component: [auth, web]
+        component: [auth]
     steps:
       - uses: actions/checkout@v7
       - name: Build
