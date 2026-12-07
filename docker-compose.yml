@@ -23,7 +23,7 @@ services:
       - caddy-config:/config
 
   auth:
-    image: ghcr.io/yaito3014/kaguya-auth:0.2.0@sha256:a5cca814f286fa1478783f416a0c11ad7e825d5abab6e4ad19356c02ab9639b2    # built by CI from ./auth (see README)
+    image: ghcr.io/yaito3014/kaguya-auth:0.2.1    # built by CI from ./auth (see README)
     restart: unless-stopped
     # Verifies the caller's OIDC id token and mints a repository-scoped Lore token
     # signed with its own key; also serves the all-allow ReBAC API. It never
