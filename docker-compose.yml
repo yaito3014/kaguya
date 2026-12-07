@@ -69,7 +69,7 @@ services:
       - auth-keys:/keys:ro     # JWKS for verifying exchanged tokens (file:// in local.toml)
 
   web:
-    image: ghcr.io/yaito3014/kaguya-web:0.1.0@sha256:bad71085d1326a93f0b15c883d91a694d77281701fcfb543e99ad3e2c5d8c7a6    # built by CI from ./web (see README)
+    image: ghcr.io/yaito3014/lore-web:0.2.0@sha256:ca0b8d6826ed15ac78156cc8a27f6bdd5cb2a02c93c81dd7f2893d2940043f15    # built by yaito3014/lore-web (see README)
     restart: unless-stopped
     # Read-only web frontend (BFF). The browser reaches it via Caddy on
     # LORE_WEB_HOST; it is internal only (no published ports). It logs users in
@@ -82,11 +82,11 @@ services:
     environment:
       # OIDC issuer = the Authentik "lore" application; client_id is shared with
       # the CLI (one public provider).
-      KAGUYA_WEB_OIDC_ISSUER: "${OIDC_ISSUER}"
-      KAGUYA_WEB_CLIENT_ID: "${LORE_OIDC_CLIENT_ID}"
-      KAGUYA_WEB_REDIRECT_URI: "https://${LORE_WEB_HOST}/auth/callback"
-      KAGUYA_WEB_AUTH_GRPC: "http://auth:8080"
-      KAGUYA_WEB_LORE_GRPC: "http://lore:41337"
+      LORE_WEB_OIDC_ISSUER: "${OIDC_ISSUER}"
+      LORE_WEB_CLIENT_ID: "${LORE_OIDC_CLIENT_ID}"
+      LORE_WEB_REDIRECT_URI: "https://${LORE_WEB_HOST}/auth/callback"
+      LORE_WEB_AUTH_GRPC: "http://auth:8080"
+      LORE_WEB_LORE_GRPC: "http://lore:41337"
 
 volumes:
   caddy-data:
