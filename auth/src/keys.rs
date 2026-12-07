@@ -49,8 +49,8 @@ pub struct ResourceGrant {
 
 /// Claims of a minted Lore token. Mirrors the subset of Lore's
 /// `AuthorizationToken` that its verification reads (the registered claims, the
-/// `env` and `idp` claims loreserver v0.9.0 requires, and the `resources` grant
-/// list), and carries the display claims the lore CLI
+/// `env` and `idp` claims loreserver v0.9.0 requires, and, on access tokens,
+/// the `resources` grant list), and carries the display claims the lore CLI
 /// requires when it decodes the exchanged token: `name`, `preferred_username`
 /// and `is_service_account` (the deployed CLI treats `name` as mandatory, so we
 /// always emit it — carried over from the verified OIDC identity).
@@ -66,7 +66,8 @@ pub struct MintedClaims {
     pub name: String,
     pub preferred_username: String,
     pub is_service_account: bool,
-    pub resources: Vec<ResourceGrant>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resources: Option<Vec<ResourceGrant>>,
 }
 
 pub struct Signer {
@@ -121,9 +122,12 @@ impl Signer {
     }
 
     /// Mint a Lore token for `subject` (with the display `name` and
-    /// `preferred_username` carried from the verified identity), carrying the
-    /// caller-supplied `resources` grants (already scoped to what the subject is
-    /// allowed, with per-role permissions), expiring at `exp`.
+    /// `preferred_username` carried from the verified identity), expiring at
+    /// `exp`. `resources` is `Some` for an access token: the grants, already
+    /// scoped to what the subject is allowed, with per-role permissions. It is
+    /// `None` for an identity token, which carries no `resources` claim at all.
+    /// loreserver decides access from the claim whenever it is present, even
+    /// empty, and asks `CheckUserPermission` only when it is absent.
     #[allow(clippy::too_many_arguments)]
     pub fn mint(
         &self,
@@ -134,7 +138,7 @@ impl Signer {
         name: &str,
         preferred_username: &str,
         exp: u64,
-        resources: Vec<ResourceGrant>,
+        resources: Option<Vec<ResourceGrant>>,
     ) -> Result<String, BoxError> {
         let claims = MintedClaims {
             iss: issuer.to_string(),
@@ -229,7 +233,16 @@ mod tests {
         let exp = now_secs() + 3600;
 
         let token = signer
-            .mint(ISS, AUD, IDP, "user-1", "User One", "user1", exp, grants(&["urc-abc", "urc-def"]))
+            .mint(
+                ISS,
+                AUD,
+                IDP,
+                "user-1",
+                "User One",
+                "user1",
+                exp,
+                Some(grants(&["urc-abc", "urc-def"])),
+            )
             .unwrap();
         let data = decode::<MintedClaims>(&token, &decoding_key(&signer), &validation())
             .expect("minted token must verify against its own JWK");
@@ -241,16 +254,13 @@ mod tests {
         // The deployed lore CLI requires `name` when it decodes the exchanged token.
         assert_eq!(data.claims.name, "User One");
         assert_eq!(data.claims.preferred_username, "user1");
-        let ids: Vec<&str> = data
+        let resources = data
             .claims
             .resources
-            .iter()
-            .map(|r| r.resource_id.as_str())
-            .collect();
+            .expect("an access token has resources");
+        let ids: Vec<&str> = resources.iter().map(|r| r.resource_id.as_str()).collect();
         assert_eq!(ids, vec!["urc-abc", "urc-def"]);
-        assert!(data
-            .claims
-            .resources
+        assert!(resources
             .iter()
             .all(|r| r.permission == vec!["read", "write"]));
     }
@@ -274,7 +284,16 @@ mod tests {
     fn minted_token_has_the_claims_loreserver_requires() {
         let signer = signer();
         let token = signer
-            .mint(ISS, AUD, IDP, "user-1", "User One", "user1", now_secs() + 3600, vec![])
+            .mint(
+                ISS,
+                AUD,
+                IDP,
+                "user-1",
+                "User One",
+                "user1",
+                now_secs() + 3600,
+                None,
+            )
             .unwrap();
         let claims = decode::<LoreRequiredClaims>(&token, &decoding_key(&signer), &validation())
             .expect("loreserver must be able to decode a minted token")
@@ -290,17 +309,69 @@ mod tests {
         let signer = signer();
         let repo = "urc-0194b726b34e72b0b45550b88a967076";
         let token = signer
-            .mint(ISS, AUD, IDP, "u", "U", "u", now_secs() + 60, grants(&[repo]))
+            .mint(
+                ISS,
+                AUD,
+                IDP,
+                "u",
+                "U",
+                "u",
+                now_secs() + 60,
+                Some(grants(&[repo])),
+            )
             .unwrap();
         let data = decode::<MintedClaims>(&token, &decoding_key(&signer), &validation()).unwrap();
-        assert!(data.claims.resources.iter().any(|r| r.resource_id == repo));
+        let resources = data
+            .claims
+            .resources
+            .expect("an access token has resources");
+        assert!(resources.iter().any(|r| r.resource_id == repo));
+    }
+
+    // loreserver reads `resources` as `Option<Vec<_>>` and, when the claim is
+    // present, decides access from it alone (`AuthClientAuthorizer`). An empty
+    // claim on an identity token would deny every lookup by name, which
+    // loreserver answers as "Not found"; without it, loreserver asks
+    // CheckUserPermission.
+    #[test]
+    fn identity_token_has_no_resources_claim() {
+        let signer = signer();
+        let token = signer
+            .mint(ISS, AUD, IDP, "u", "U", "u", now_secs() + 60, None)
+            .unwrap();
+        let claims = decode::<Value>(&token, &decoding_key(&signer), &validation())
+            .unwrap()
+            .claims;
+        assert!(claims.get("resources").is_none(), "{claims}");
+    }
+
+    // An access token for a caller allowed nothing still says so.
+    #[test]
+    fn access_token_without_grants_has_an_empty_resources_claim() {
+        let signer = signer();
+        let token = signer
+            .mint(ISS, AUD, IDP, "u", "U", "u", now_secs() + 60, Some(vec![]))
+            .unwrap();
+        let claims = decode::<Value>(&token, &decoding_key(&signer), &validation())
+            .unwrap()
+            .claims;
+        assert_eq!(claims.get("resources"), Some(&serde_json::json!([])));
     }
 
     #[test]
     fn wrong_audience_is_rejected() {
         let signer = signer();
         let token = signer
-            .mint(ISS, "someone-else", IDP, "u", "U", "u", now_secs() + 60, grants(&["urc-x"]))
+            .mint(
+                ISS,
+                "someone-else",
+                IDP,
+                "u",
+                "U",
+                "u",
+                now_secs() + 60,
+                Some(grants(&["urc-x"])),
+            )
             .unwrap();
         decode::<MintedClaims>(&token, &decoding_key(&signer), &validation())
             .expect_err("a token minted for another audience must not verify");
@@ -310,7 +381,16 @@ mod tests {
     fn expired_token_is_rejected() {
         let signer = signer();
         let token = signer
-            .mint(ISS, AUD, IDP, "u", "U", "u", now_secs() - 3600, grants(&["urc-x"]))
+            .mint(
+                ISS,
+                AUD,
+                IDP,
+                "u",
+                "U",
+                "u",
+                now_secs() - 3600,
+                Some(grants(&["urc-x"])),
+            )
             .unwrap();
         decode::<MintedClaims>(&token, &decoding_key(&signer), &validation())
             .expect_err("an expired token must not verify");

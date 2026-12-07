@@ -294,7 +294,7 @@ impl UrcAuthApi for Auth {
                         &name,
                         &preferred_username,
                         claims.exp,
-                        vec![], // an identity token carries no resource grants
+                        None, // an identity token: loreserver asks CheckUserPermission
                     )
                     .map_err(|e| {
                         eprintln!("get_auth_session: mint failed: {e}");
@@ -361,7 +361,7 @@ impl UrcAuthApi for Auth {
                 &name,
                 &preferred_username,
                 claims.exp,
-                vec![],
+                None, // the user's identity token, as from get_auth_session
             )
             .map_err(|e| {
                 eprintln!("exchange_external: mint failed: {e}");
@@ -426,7 +426,7 @@ impl UrcAuthApi for Auth {
                 &name,
                 &preferred_username,
                 claims.exp,
-                resources,
+                Some(resources),
             )
             .map_err(|e| {
                 eprintln!("exchange: minting token failed: {e}");
