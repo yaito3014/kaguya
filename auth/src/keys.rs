@@ -36,10 +36,10 @@ type BoxError = Box<dyn Error + Send + Sync>;
 
 const KEY_FILE: &str = "signing_key.pem";
 const RSA_BITS: usize = 2048;
-/// `env` claim of minted tokens: the environment loreserver runs as (its
-/// `local.toml`, also Lore's default). loreserver v0.9.0 requires the claim but
-/// does not otherwise read it.
-const LORE_ENV: &str = "local";
+/// `env` claim of minted tokens: the environment loreserver runs as (`LORE_ENV`
+/// in its image). loreserver v0.9.0 requires the claim but does not otherwise
+/// read it.
+const LORE_ENV: &str = "docker";
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub struct ResourceGrant {
@@ -279,7 +279,7 @@ mod tests {
         let claims = decode::<LoreRequiredClaims>(&token, &decoding_key(&signer), &validation())
             .expect("loreserver must be able to decode a minted token")
             .claims;
-        assert_eq!(claims.env, "local");
+        assert_eq!(claims.env, "docker");
         assert_eq!(claims.idp, IDP);
     }
 
