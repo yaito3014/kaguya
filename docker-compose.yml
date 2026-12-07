@@ -52,7 +52,7 @@ services:
       start_period: 5s
 
   lore:
-    image: ghcr.io/yaito3014/loreserver:v0.9.0@sha256:4fdeab9f83e8735916cb8a7039e780802ec2f125e045cf0c0ee58df3a6d1ea00    # built by CI from EpicGames/lore; see README
+    image: ghcr.io/yaito3014/loreserver:v0.15.0@sha256:7d07271c5e18a61fabd60535338e713bdb5eb8c3cefe9763197e6a6a927a7fe1    # built by CI from EpicGames/lore; see README
     restart: unless-stopped
     depends_on:
       caddy:

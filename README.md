@@ -37,7 +37,7 @@ GHCR; the VPS only pulls.
   matching tag in `docker-compose.yml`, commit both together.
 - **loreserver** builds from upstream `EpicGames/lore` on demand (it needs
   several GB of RAM, which GitHub's runners have). Run the workflow by hand with
-  `lore_ref` set to the upstream tag (e.g. `v0.9.0`), then bump the tag in
+  `lore_ref` set to the upstream tag (e.g. `v0.15.0`), then bump the tag in
   `docker-compose.yml`. Re-check `lore/local.toml.tmpl` against the new release.
 
 GHCR packages start out private. Either make each package public once
@@ -50,7 +50,7 @@ To build by hand instead, tag the images with the same `ghcr.io/...` names:
     docker build --platform linux/amd64 -t ghcr.io/yaito3014/kaguya-web:0.1.0 ./web
     # loreserver: from a clone of github.com/EpicGames/lore
     docker build --platform linux/amd64 -f lore-server/Dockerfile \
-        -t ghcr.io/yaito3014/loreserver:v0.9.0 .
+        -t ghcr.io/yaito3014/loreserver:v0.15.0 .
 
 `kaguya-auth` generates its RSA signing key on first start and persists it in the
 `auth-keys` volume; it writes the public JWKS there too, and loreserver reads it
@@ -173,6 +173,6 @@ from that directory:
 ## Notes
 
 - **`[environment]` is undocumented upstream.** Re-check `lore/local.toml.tmpl`
-  against the Lore source on upgrade (verified against v0.9.0).
+  against the Lore source on upgrade (verified against v0.15.0).
 - The QUIC cert path in `lore/local.toml.tmpl` follows Caddy's ACME (Let's
   Encrypt) layout; if you change ACME CA, update the directory name.
