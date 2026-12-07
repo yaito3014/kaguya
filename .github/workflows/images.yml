@@ -1,5 +1,5 @@
 # Build and publish the stack's images to GHCR; the VPS only pulls (see README).
-#  - kaguya-auth / kaguya-web: on push to main, tagged with their Cargo.toml
+#  - kaguya-auth: on push to main, tagged with its Cargo.toml
 #    version. An existing tag is never overwritten: bump the version to release.
 #  - loreserver: on manual dispatch, from upstream EpicGames/lore at `lore_ref`.
 name: images
@@ -7,7 +7,7 @@ name: images
 on:
   push:
     branches: [main]
-    paths: ["auth/**", "web/**", ".github/workflows/images.yml"]
+    paths: ["auth/**", ".github/workflows/images.yml"]
   workflow_dispatch:
     inputs:
       lore_ref:
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        component: [auth, web]
+        component: [auth]
     steps:
       - uses: actions/checkout@v7
       - uses: docker/login-action@v4

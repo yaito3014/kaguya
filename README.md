@@ -28,17 +28,17 @@ OIDC id token carries none, which is why `kaguya-auth` re-issues it.
 
 ## Build the images
 
-CI (`.github/workflows/images.yml`) builds all three images and publishes them to
-GHCR; the VPS only pulls.
+CI (`.github/workflows/images.yml`) builds kaguya-auth and loreserver and
+publishes them to GHCR; the VPS only pulls.
 
-- **kaguya-auth / kaguya-web** build on every push to `main` that touches
-  `auth/` or `web/`, tagged with the `version` in that crate's `Cargo.toml`.
+- **kaguya-auth** builds on every push to `main` that touches `auth/`, tagged
+  with the `version` in its `Cargo.toml`.
   An existing tag is never overwritten, so to release: bump `version`, bump the
   matching tag in `docker-compose.yml`, commit both together.
 - **lore-web** (the `web` service) is built and published by its own repository,
   [yaito3014/lore-web](https://github.com/yaito3014/lore-web), tagged with its
   `package.json` version; to deploy a release, bump the tag in
-  `docker-compose.yml`. kaguya-web (`web/`) is no longer deployed.
+  `docker-compose.yml`.
 - **loreserver** builds from upstream `EpicGames/lore` on demand (it needs
   several GB of RAM, which GitHub's runners have). Run the workflow by hand with
   `lore_ref` set to the upstream tag (e.g. `v0.15.0`), then bump the tag in
