@@ -3,6 +3,8 @@
 caddy/Caddyfile
 lore/local.toml
 auth/target
+memory/deploy_key
+memory/deploy_key.pub
 
 # ops/update.sh runtime state
 .update-failed

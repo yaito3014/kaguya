@@ -18,7 +18,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     export "$key=$val"
 done < .env
 
-for v in LORE_HOST LORE_AUTH_HOST LORE_WEB_HOST; do
+for v in LORE_HOST LORE_AUTH_HOST LORE_WEB_HOST MEM_HOST MEMORY_REPO; do
     eval "val=\${$v:-}"
     [ -n "$val" ] || { echo "error: $v is not set in .env" >&2; exit 1; }
 done
@@ -28,7 +28,7 @@ render() {
 import os, sys
 tmpl, out = sys.argv[1], sys.argv[2]
 text = open(tmpl).read()
-keys = ["LORE_HOST", "LORE_AUTH_HOST", "LORE_WEB_HOST"]
+keys = ["LORE_HOST", "LORE_AUTH_HOST", "LORE_WEB_HOST", "MEM_HOST"]
 for k in keys:
     text = text.replace("{{%s}}" % k, os.environ.get(k, ""))
 if "{{" in text:
@@ -38,9 +38,28 @@ print(f"rendered {out}")
 PYEOF
 }
 
-export LORE_HOST LORE_AUTH_HOST LORE_WEB_HOST
+export LORE_HOST LORE_AUTH_HOST LORE_WEB_HOST MEM_HOST
 
 render caddy/Caddyfile.tmpl  caddy/Caddyfile
 render lore/local.toml.tmpl  lore/local.toml
+
+token=${MEMORY_MCP_TOKEN:-}
+[ "${#token}" -ge 32 ] || {
+    echo "error: MEMORY_MCP_TOKEN must be at least 32 characters (openssl rand -hex 32)" >&2
+    exit 1
+}
+
+# git-sync reads the key through the host user's group (see docker-compose.yml).
+if [ ! -f memory/deploy_key ]; then
+    ssh-keygen -q -t ed25519 -N '' -C "kaguya memory-sync" -f memory/deploy_key
+    echo "generated memory/deploy_key; add memory/deploy_key.pub to $MEMORY_REPO"
+    echo "as a read-only deploy key before starting memory-sync"
+fi
+chmod 0640 memory/deploy_key
+[ "$(stat -c %g memory/deploy_key)" = 1000 ] || {
+    echo "error: memory/deploy_key must belong to group 1000, the group memory-sync" >&2
+    echo "runs as (see docker-compose.yml): run setup.sh as that user or chgrp it" >&2
+    exit 1
+}
 
 echo "done. next: build the loreserver image (see README), then: docker compose up -d"

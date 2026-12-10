@@ -4,7 +4,7 @@ STACK=kaguya
 HEALTH_TIMEOUT=180
 
 # Gitignored files needed to rebuild the host (.env is always included).
-CONFIG_FILES="caddy/Caddyfile lore/local.toml"
+CONFIG_FILES="caddy/Caddyfile lore/local.toml memory/deploy_key"
 
 # Host schedule (local time). Staggered across the fleet: iroha 02:00,
 # kaguya 03:00, yachiyo 04:00; reboots 05:00 / 05:20 / 05:40.
@@ -23,7 +23,9 @@ stack_backup() {
 }
 
 stack_health() {
-    # The web frontend through Caddy; lore/auth state is covered by the
-    # container checks in update.sh (auth's healthcheck gates on the JWKS).
-    probe "$LORE_WEB_HOST" /healthz
+    # The web frontend and memory-mcp through Caddy; lore/auth state is
+    # covered by the container checks in update.sh (auth's healthcheck gates
+    # on the JWKS).
+    probe "$LORE_WEB_HOST" /healthz &&
+        probe "$MEM_HOST" /healthz
 }
