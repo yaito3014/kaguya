@@ -56,5 +56,10 @@ if [ ! -f memory/deploy_key ]; then
     echo "as a read-only deploy key before starting memory-sync"
 fi
 chmod 0640 memory/deploy_key
+[ "$(stat -c %g memory/deploy_key)" = 1000 ] || {
+    echo "error: memory/deploy_key must belong to group 1000, the group memory-sync" >&2
+    echo "runs as (see docker-compose.yml): run setup.sh as that user or chgrp it" >&2
+    exit 1
+}
 
 echo "done. next: build the loreserver image (see README), then: docker compose up -d"
