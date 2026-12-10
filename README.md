@@ -138,11 +138,14 @@ it grows). There is no push from the web.
 `MEM_HOST` (e.g. `mem.yai.to`) serves the private agent-memory repository to chat
 apps over MCP: the `memory` service,
 [memory-mcp](https://github.com/yaito3014/memory-mcp), at `https://<MEM_HOST>/mcp`
-(Streamable HTTP). Its tools are read-only. `/mcp` is an OAuth protected
-resource: clients sign in through the Authentik `mem` application (yachiyo's
-`authentik/blueprints/memory.yaml`), and memory-mcp accepts only that
-application's access tokens for the one user in `MEMORY_OAUTH_SUBJECT`.
-`/healthz` is open.
+(Streamable HTTP). Its tools read the memory, except `propose_facts`, which
+commits proposed facts to `MEMORY_GITHUB_REPOSITORY` for review (agent-memory's
+`prompts/proposals.md` merges them). It commits as a GitHub App installed on
+that repository alone, so chat apps cannot change the memory itself. `/mcp` is
+an OAuth protected resource: clients sign in through the Authentik `mem`
+application (yachiyo's `authentik/blueprints/memory.yaml`), and memory-mcp
+accepts only that application's access tokens for the one user in
+`MEMORY_OAUTH_SUBJECT`. `/healthz` is open.
 
 The `memory-sync` service (git-sync) clones `MEMORY_REPO` into the `memory-git`
 volume and pulls every 5 minutes; `memory` mounts it read-only and never sees the
@@ -158,6 +161,12 @@ Setup:
   'print(User.objects.get(username="<name>").uid)'`).
 - Add `memory/deploy_key.pub` to the repository as a deploy key without write
   access.
+- Create a private repository for proposals and a GitHub App owned by your
+  account: no webhook, Repository permissions Contents "Read and write" only,
+  installable only on your account. Install it on the proposals repository
+  alone. Set `MEMORY_GITHUB_APP_CLIENT_ID` (the App's client ID) and
+  `MEMORY_GITHUB_REPOSITORY` (`owner/name`), and copy a private key generated
+  on the App's page to `memory/github-app.pem` before running `./setup.sh`.
 - Point `MEM_HOST` (CNAME) at this VPS so Caddy can issue its certificate.
 
 `memory/known_hosts` pins GitHub's SSH host keys (from

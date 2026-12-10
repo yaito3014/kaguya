@@ -115,12 +115,13 @@ services:
       - ./memory/known_hosts:/etc/git-secret/known_hosts:ro   # GitHub's published host keys
 
   memory:
-    image: ghcr.io/yaito3014/memory-mcp:0.2.0@sha256:39075ece87ca5504f3be339341e02b20cdbb799d1824d6b651a1f02513b61322    # built by yaito3014/memory-mcp (see README)
+    image: ghcr.io/yaito3014/memory-mcp:0.3.0@sha256:874d29ce08b9844c37b70b0b7ff86fe9e1cd7ba8b99115633ccdb38f323149c2    # built by yaito3014/memory-mcp (see README)
     restart: unless-stopped
     # MCP server for chat apps (Streamable HTTP at /mcp), reached via Caddy on
     # MEM_HOST. It reads the checkout read-only and never sees the deploy key.
     # Clients sign in through the Authentik "mem" application; the server
-    # accepts only its tokens, and only the configured user's.
+    # accepts only its tokens, and only the configured user's. Chat proposals
+    # go to MEMORY_GITHUB_REPOSITORY as a GitHub App that cannot reach the memory.
     depends_on:
       memory-sync:
         condition: service_started
@@ -130,8 +131,12 @@ services:
       MEMORY_OAUTH_ISSUER: "${MEMORY_OAUTH_ISSUER}"
       MEMORY_OAUTH_CLIENT_ID: "${MEMORY_OAUTH_CLIENT_ID}"
       MEMORY_OAUTH_SUBJECT: "${MEMORY_OAUTH_SUBJECT}"
+      MEMORY_GITHUB_APP_CLIENT_ID: "${MEMORY_GITHUB_APP_CLIENT_ID}"
+      MEMORY_GITHUB_APP_KEY_FILE: /etc/memory-mcp/github-app.pem
+      MEMORY_GITHUB_REPOSITORY: "${MEMORY_GITHUB_REPOSITORY}"
     volumes:
       - memory-git:/git:ro
+      - ./memory/github-app.pem:/etc/memory-mcp/github-app.pem:ro   # placed by hand (see README)
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s

@@ -5,6 +5,7 @@ lore/local.toml
 auth/target
 memory/deploy_key
 memory/deploy_key.pub
+memory/github-app.pem
 
 # ops/update.sh runtime state
 .update-failed
