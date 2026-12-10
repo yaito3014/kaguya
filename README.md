@@ -138,16 +138,24 @@ it grows). There is no push from the web.
 `MEM_HOST` (e.g. `mem.yai.to`) serves the private agent-memory repository to chat
 apps over MCP: the `memory` service,
 [memory-mcp](https://github.com/yaito3014/memory-mcp), at `https://<MEM_HOST>/mcp`
-(Streamable HTTP). Its tools are read-only. Until OAuth is wired, `/mcp` takes
-the bearer token in `MEMORY_MCP_TOKEN`; `/healthz` is open.
+(Streamable HTTP). Its tools are read-only. `/mcp` is an OAuth protected
+resource: clients sign in through the Authentik `mem` application (yachiyo's
+`authentik/blueprints/memory.yaml`), and memory-mcp accepts only that
+application's access tokens for the one user in `MEMORY_OAUTH_SUBJECT`.
+`/healthz` is open.
 
 The `memory-sync` service (git-sync) clones `MEMORY_REPO` into the `memory-git`
 volume and pulls every 5 minutes; `memory` mounts it read-only and never sees the
 deploy key. The volume is rebuilt from GitHub, so it is not backed up.
 
 Setup:
-- Set `MEM_HOST`, `MEMORY_REPO` and `MEMORY_MCP_TOKEN` (`openssl rand -hex 32`)
-  in `.env`, then run `./setup.sh`. It generates `memory/deploy_key` on first run.
+- Set `MEM_HOST`, `MEMORY_REPO` and the `MEMORY_OAUTH_*` values in `.env`,
+  then run `./setup.sh`. It generates `memory/deploy_key` on first run.
+  `MEMORY_OAUTH_CLIENT_ID` is on the `memory` provider's page in Authentik.
+  `MEMORY_OAUTH_SUBJECT` is the owner's `sub` for that application; with the
+  provider's hashed-user-id subject mode it is the user's `uid`
+  (on yachiyo: `docker compose exec server ak shell -c
+  'print(User.objects.get(username="<name>").uid)'`).
 - Add `memory/deploy_key.pub` to the repository as a deploy key without write
   access.
 - Point `MEM_HOST` (CNAME) at this VPS so Caddy can issue its certificate.
@@ -155,10 +163,9 @@ Setup:
 `memory/known_hosts` pins GitHub's SSH host keys (from
 `https://api.github.com/meta`); refresh it if GitHub rotates them.
 
-To try it from Claude Code:
-
-    claude mcp add --transport http memory https://<MEM_HOST>/mcp \
-        --header "Authorization: Bearer <MEMORY_MCP_TOKEN>"
+To connect claude.ai, add a custom connector with URL `https://<MEM_HOST>/mcp`,
+sign-in method OAuth with "Your own OAuth client", and the `memory` provider's
+client id and secret from Authentik.
 
 ## Automated updates
 
