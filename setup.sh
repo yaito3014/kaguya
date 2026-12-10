@@ -18,7 +18,8 @@ while IFS= read -r line || [ -n "$line" ]; do
     export "$key=$val"
 done < .env
 
-for v in LORE_HOST LORE_AUTH_HOST LORE_WEB_HOST MEM_HOST MEMORY_REPO; do
+for v in LORE_HOST LORE_AUTH_HOST LORE_WEB_HOST MEM_HOST MEMORY_REPO \
+         MEMORY_OAUTH_ISSUER MEMORY_OAUTH_CLIENT_ID MEMORY_OAUTH_SUBJECT; do
     eval "val=\${$v:-}"
     [ -n "$val" ] || { echo "error: $v is not set in .env" >&2; exit 1; }
 done
@@ -42,12 +43,6 @@ export LORE_HOST LORE_AUTH_HOST LORE_WEB_HOST MEM_HOST
 
 render caddy/Caddyfile.tmpl  caddy/Caddyfile
 render lore/local.toml.tmpl  lore/local.toml
-
-token=${MEMORY_MCP_TOKEN:-}
-[ "${#token}" -ge 32 ] || {
-    echo "error: MEMORY_MCP_TOKEN must be at least 32 characters (openssl rand -hex 32)" >&2
-    exit 1
-}
 
 # git-sync reads the key through the host user's group (see docker-compose.yml).
 if [ ! -f memory/deploy_key ]; then
