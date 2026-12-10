@@ -24,6 +24,8 @@ OIDC id token carries none, which is why `kaguya-auth` re-issues it.
 - A CNAME for `LORE_AUTH_HOST` pointing at this VPS (Caddy fronts `kaguya-auth`)
 - A CNAME for `LORE_WEB_HOST` pointing at this VPS (Caddy fronts the web frontend),
   registered in Authentik as a redirect URI (see the web frontend section)
+- A CNAME for `MEM_HOST` pointing at this VPS (Caddy fronts memory-mcp), and a
+  read-only deploy key on the agent-memory repository (see the agent memory section)
 - `python3` for `setup.sh`
 
 ## Build the images
@@ -64,8 +66,8 @@ the next token automatically.
 ## Quick start
 
     cp .env.example .env
-    $EDITOR .env          # LORE_HOST, OIDC_ISSUER, LORE_AUTH_HOST
-    ./setup.sh            # renders caddy + lore configs
+    $EDITOR .env          # LORE_HOST, OIDC_ISSUER, LORE_AUTH_HOST, MEM_HOST, ...
+    ./setup.sh            # renders caddy + lore configs, makes the memory deploy key
     docker compose up -d
 
 Log in interactively — `kaguya-auth` runs the device flow against Authentik for you:
@@ -130,6 +132,33 @@ Setup:
 
 Scope is read-only browsing (repositories now; branches/history/tree/file view as
 it grows). There is no push from the web.
+
+## Agent memory (memory-mcp)
+
+`MEM_HOST` (e.g. `mem.yai.to`) serves the private agent-memory repository to chat
+apps over MCP: the `memory` service,
+[memory-mcp](https://github.com/yaito3014/memory-mcp), at `https://<MEM_HOST>/mcp`
+(Streamable HTTP). Its tools are read-only. Until OAuth is wired, `/mcp` takes
+the bearer token in `MEMORY_MCP_TOKEN`; `/healthz` is open.
+
+The `memory-sync` service (git-sync) clones `MEMORY_REPO` into the `memory-git`
+volume and pulls every 5 minutes; `memory` mounts it read-only and never sees the
+deploy key. The volume is rebuilt from GitHub, so it is not backed up.
+
+Setup:
+- Set `MEM_HOST`, `MEMORY_REPO` and `MEMORY_MCP_TOKEN` (`openssl rand -hex 32`)
+  in `.env`, then run `./setup.sh`. It generates `memory/deploy_key` on first run.
+- Add `memory/deploy_key.pub` to the repository as a deploy key without write
+  access.
+- Point `MEM_HOST` (CNAME) at this VPS so Caddy can issue its certificate.
+
+`memory/known_hosts` pins GitHub's SSH host keys (from
+`https://api.github.com/meta`); refresh it if GitHub rotates them.
+
+To try it from Claude Code:
+
+    claude mcp add --transport http memory https://<MEM_HOST>/mcp \
+        --header "Authorization: Bearer <MEMORY_MCP_TOKEN>"
 
 ## Automated updates
 

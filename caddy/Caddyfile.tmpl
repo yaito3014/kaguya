@@ -16,3 +16,9 @@
     # to the internal HTTP service.
     reverse_proxy web:8090
 }
+
+{{MEM_HOST}} {
+    # memory-mcp: MCP over Streamable HTTP at /mcp for chat apps, behind its
+    # own bearer token. Event streams are flushed as they arrive.
+    reverse_proxy memory:8080
+}
