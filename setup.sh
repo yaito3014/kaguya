@@ -19,7 +19,8 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < .env
 
 for v in LORE_HOST LORE_AUTH_HOST LORE_WEB_HOST MEM_HOST MEMORY_REPO \
-         MEMORY_OAUTH_ISSUER MEMORY_OAUTH_CLIENT_ID MEMORY_OAUTH_SUBJECT; do
+         MEMORY_OAUTH_ISSUER MEMORY_OAUTH_CLIENT_ID MEMORY_OAUTH_SUBJECT \
+         MEMORY_GITHUB_APP_CLIENT_ID MEMORY_GITHUB_REPOSITORY; do
     eval "val=\${$v:-}"
     [ -n "$val" ] || { echo "error: $v is not set in .env" >&2; exit 1; }
 done
@@ -54,6 +55,18 @@ chmod 0640 memory/deploy_key
 [ "$(stat -c %g memory/deploy_key)" = 1000 ] || {
     echo "error: memory/deploy_key must belong to group 1000, the group memory-sync" >&2
     echo "runs as (see docker-compose.yml): run setup.sh as that user or chgrp it" >&2
+    exit 1
+}
+
+# memory-mcp runs as uid 1000 and reads the App key directly.
+[ -f memory/github-app.pem ] || {
+    echo "error: put the GitHub App's private key in memory/github-app.pem" >&2
+    exit 1
+}
+chmod 0600 memory/github-app.pem
+[ "$(stat -c %u memory/github-app.pem)" = 1000 ] || {
+    echo "error: memory/github-app.pem must belong to uid 1000, the user memory-mcp" >&2
+    echo "runs as: run setup.sh as that user or chown it" >&2
     exit 1
 }
 
