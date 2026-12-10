@@ -167,6 +167,14 @@ To connect claude.ai, add a custom connector with URL `https://<MEM_HOST>/mcp`,
 sign-in method OAuth with "Your own OAuth client", and the `memory` provider's
 client id and secret from Authentik.
 
+To connect ChatGPT, add a connector with the same URL and OAuth, entering the
+same client id and secret. ChatGPT signs in through a callback URL unique to
+each connector (`https://chatgpt.com/connector/oauth/<id>`), and the `memory`
+provider allows only the one listed in yachiyo's blueprint. A recreated
+connector therefore gets Authentik's redirect URI error until its new callback
+replaces the old one there; the URL is the `redirect_uri` of the failed
+authorize request.
+
 ## Automated updates
 
 Updates are pull-based: nothing outside this VPS can push to it.
