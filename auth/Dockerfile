@@ -1,4 +1,4 @@
-FROM rust:slim@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS builder
+FROM rust:slim@sha256:996ea1f6b13cbc7c6af06cca5e109a178aadc9717bfcd58ca64240f9bbc15e7c AS builder
 # protobuf-compiler: build.rs codegen. build-essential: C toolchain for
 # aws-lc (reqwest's TLS) and bundled SQLite (rusqlite). pkg-config +
 # libssl-dev: link native-tls (reqwest -> the IdP's JWKS).
