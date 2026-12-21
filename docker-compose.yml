@@ -71,7 +71,7 @@ services:
       - auth-keys:/keys:ro     # JWKS for verifying exchanged tokens (file:// in local.toml)
 
   web:
-    image: ghcr.io/yaito3014/lore-web:0.3.0@sha256:3f9597118d6fda628e9a5918f66c4cdf8232792ca49e74268d79a1e876c59abe    # built by yaito3014/lore-web (see README)
+    image: ghcr.io/yaito3014/lore-web:0.4.0@sha256:885d4e1cfedf4cc131a29ca3bf218a94b7a22f904534ddabdf7c0b677ace2225    # built by yaito3014/lore-web (see README)
     restart: unless-stopped
     # Read-only web frontend (BFF). The browser reaches it via Caddy on
     # LORE_WEB_HOST; it is internal only (no published ports). It logs users in
