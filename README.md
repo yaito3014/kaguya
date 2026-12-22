@@ -52,7 +52,7 @@ read-only (`read:packages`) token.
 
 To build by hand instead, tag the images with the same `ghcr.io/...` names:
 
-    docker build --platform linux/amd64 -t ghcr.io/yaito3014/kaguya-auth:0.3.1 ./auth
+    docker build --platform linux/amd64 -t ghcr.io/yaito3014/kaguya-auth:0.3.2 ./auth
     # loreserver: from a clone of github.com/EpicGames/lore
     docker build --platform linux/amd64 -f lore-server/Dockerfile \
         -t ghcr.io/yaito3014/loreserver:v0.15.0 .
