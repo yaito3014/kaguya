@@ -15,9 +15,11 @@ break without noticing.
   and holds back every commit merged after it until then.
 - A new required `.env` variable goes in `.env.example` and in `setup.sh`'s
   checks.
-- A change under `auth/` reaches the host only with a release: bump `version` in
-  `auth/Cargo.toml` (and `auth/Cargo.lock`) and the `kaguya-auth` tag in
-  `docker-compose.yml` in the same commit. Published tags are never overwritten.
+- A change under `auth/` reaches the host only with a release. Changes that
+  don't need to ship yet, such as tests or crate updates, don't need one. To
+  release, bump `version` in `auth/Cargo.toml` (and `auth/Cargo.lock`) and the
+  `kaguya-auth` tag in `docker-compose.yml` in the same commit. Published tags
+  are never overwritten.
 - lore-web and memory-mcp are built in their own repositories. Here, only their
   image tags and settings change.
 - Test kaguya-auth the way CI does: `docker build --target builder -t builder
