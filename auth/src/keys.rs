@@ -191,15 +191,23 @@ mod tests {
     use jsonwebtoken::jwk::Jwk;
     use jsonwebtoken::DecodingKey;
     use jsonwebtoken::Validation;
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::atomic::Ordering;
 
     const ISS: &str = "https://auth.lore.example.com";
     const AUD: &str = "lore.example.com";
     const IDP: &str = "https://id.example.com/application/o/lore/";
 
+    // Tests run in parallel threads of one process, so each call needs its own
+    // directory.
     fn signer() -> Signer {
-        let dir = std::env::temp_dir().join(format!("kaguya-keys-{}", std::process::id()));
+        static CALLS: AtomicUsize = AtomicUsize::new(0);
+        let call = CALLS.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("kaguya-keys-{}-{call}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        Signer::load_or_generate(&dir).expect("generate signer")
+        let signer = Signer::load_or_generate(&dir).expect("generate signer");
+        let _ = std::fs::remove_dir_all(&dir);
+        signer
     }
 
     fn grants(ids: &[&str]) -> Vec<ResourceGrant> {
